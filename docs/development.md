@@ -39,9 +39,11 @@ Ejecuta:
 1. `python3 -m py_compile scripts/bootstrap.py tests/bootstrap_test.py`.
 2. Que `git status --porcelain --ignored template` no tenga entradas `!!`.
 3. `python3 tests/bootstrap_test.py`, que cubre:
-   - ayuda y validaciones de argumentos (slug, prefijo, puerto, destino no vacío);
+   - ayuda y validaciones de argumentos (slug, prefijo, puertos, destino no vacío);
    - `--dry-run` (texto y JSON) sin escritura ni temporales;
-   - fallos limpios cuando falta `tasks-ai` o el `init.sh` de ACM;
+   - fallos limpios cuando falta `tasks-ai` o ACM;
+   - memoria ACM con `acm init` por defecto y con `--acm-init` como alternativa;
+   - puertos del tablero (`--port`) y de la documentación (`--web-port`) sustituidos;
    - base sola: ficheros comunes, `.tasks-ai` 0.2.0, descubrimiento AIF, esquema ACM con
      `project_name` = slug, `docs/decisions/README.md` generado, Git en `main` sin commits y
      sin marcadores residuales;
@@ -51,8 +53,8 @@ Ejecuta:
      en verde tras `npm install`, y error claro si faltan `node_modules`;
    - base + Go + TypeScript: ambas puertas a través de `scripts/verify.sh`.
 
-La batería completa necesita `tasks-ai`, el `init.sh` de ACM, `go` y `npm`; si falta
-alguna herramienta, los casos que la necesitan se omiten y se declara el motivo.
+La batería completa necesita `tasks-ai`, `acm` (o el `init.sh` de ACM), `go` y `npm`; si
+falta alguna herramienta, los casos que la necesitan se omiten y se declara el motivo.
 
 ## Mantener las plantillas
 

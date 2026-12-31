@@ -24,7 +24,7 @@ settings="$root/.tasks-ai/settings.json"
 
 host="$(sed -n 's/.*"host"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$settings" | head -1)"
 port="$(sed -n 's/.*"port"[[:space:]]*:[[:space:]]*\([0-9]\+\).*/\1/p' "$settings" | head -1)"
-port="${port:-8890}"
+port="${port:-{{PORT}}}"
 address="http://${host:-127.0.0.1}:$port"
 
 # listening devuelve el pid que escucha en el puerto del settings, o nada.

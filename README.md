@@ -20,8 +20,10 @@ repositorio Git (`main`, sin commits) e instala las herramientas del sistema:
   `docs/` (`PRD.md`, `architecture.md`, `contracts.md`, `development.md`,
   `known-risks.md`, `decisions/README.md`, `web/index.html`).
 - **Generado por las herramientas, no copiado**: `.tasks-ai/` (con `tasks-ai init`),
-  `.agent-memory/memory.db` (con el `init.sh` de ACM) y `docs/decisions/README.md` (con
-  `tasks-ai adr export`).
+  `.agent-memory/memory.db` (con `acm init`; si no hay binario `acm`, con el `init.sh` de
+  ACM como alternativa) y `docs/decisions/README.md` (con `tasks-ai adr export`).
+- El `.llmignore` de la plantilla vive en `template/base/llmignore` y el materializador lo
+  copia como `.llmignore`.
 - **Capa Go**: `go.mod`, `cmd/<slug>/main.go` con su prueba, `.golangci.yml`, `Makefile`,
   `scripts/verify-go.sh` y los workflows `tests.yml`, `lint.yml` y `security.yml`.
 - **Capa TypeScript**: `package.json`, `tsconfig.json`, `biome.json`, `vite.config.ts`,
@@ -30,11 +32,12 @@ repositorio Git (`main`, sin commits) e instala las herramientas del sistema:
 
 ## Requisitos
 
-- Python 3, Git, Bash y `sqlite3` (lo necesita el `init.sh` de ACM).
+- Python 3, Git y Bash.
 - El binario de `tasks-ai` (0.2.0): se resuelve por `--tasks-ai-bin`, `TASKS_AI_BIN`,
   `~/.local/bin/tasks-ai`, `~/PROJECTS/tasks-ai/.tasks-ai/bin/tasks-ai` o el `PATH`.
-- El `init.sh` de ACM: se resuelve por `--acm-init`, `ACM_INIT` o
-  `~/PROJECTS/Agent-Continuity-Memory/init.sh`.
+- El binario de `acm` (0.2.0): se resuelve por `--acm-bin`, `ACM_BIN`, `~/.local/bin/acm`
+  o el `PATH`; ejecuta `acm init`. Alternativa: `--acm-init`/`ACM_INIT` o
+  `~/PROJECTS/Agent-Continuity-Memory/init.sh`, que además requiere `sqlite3`.
 - Go 1.27 solo si se pide la capa Go; Node y npm solo si se pide la capa TypeScript.
 
 ## Uso
@@ -47,8 +50,10 @@ python3 scripts/bootstrap.py /ruta/del/proyecto \
   [--module github.com/fred66sp/<slug>] \
   [--person "Alfredo González P."] \
   [--port 8890] \
+  [--web-port 8765] \
   [--description "Descripción de una frase"] \
   [--tasks-ai-bin <ruta>] \
+  [--acm-bin <ruta>] \
   [--acm-init <ruta>] \
   [--no-install] \
   [--dry-run] \
@@ -59,8 +64,12 @@ python3 scripts/bootstrap.py /ruta/del/proyecto \
 - `--stack` es repetible (o `--stack go,ts`). Sin `--stack` solo se crea la base.
 - El destino debe no existir o estar vacío; nunca se sobrescribe.
 - `--dry-run` ejecuta las comprobaciones previas e imprime el plan sin escribir nada.
+- `--web-port` fija el puerto de `serve-web.sh` (por defecto 8765) y debe ser distinto de
+  `--port`.
 - `--no-install` omite `npm install` en la capa TypeScript (tampoco se crea
   `package-lock.json`).
+- Por defecto se usa `acm init`; si se pasa `--acm-init` (o no hay `acm` y sí el `init.sh`
+  del repositorio `Agent-Continuity-Memory`), se usa `bash init.sh` con `ACM_HOME`.
 - El proyecto se construye en un directorio temporal junto al destino y se publica con un
   rename atómico solo si todo termina bien.
 - No se crea ningún commit: el repositorio queda en `main` con los ficheros sin preparar.
@@ -74,7 +83,8 @@ python3 scripts/bootstrap.py ~/PROJECTS/mi-producto \
   --name "Mi Producto" \
   --stack go --stack ts \
   --prefix mp \
-  --port 8894
+  --port 8894 \
+  --web-port 8794
 cd ~/PROJECTS/mi-producto
 ./scripts/verify.sh
 ```
@@ -91,6 +101,7 @@ cd ~/PROJECTS/mi-producto
 | `{{PERSON}}` | `--person` (por defecto `Alfredo González P.`) |
 | `{{YEAR}}` | año en curso |
 | `{{PORT}}` | `--port` (por defecto 8890) |
+| `{{WEB_PORT}}` | `--web-port` (por defecto 8765) |
 
 Si queda algún marcador sin sustituir, el materializador falla y no publica nada.
 

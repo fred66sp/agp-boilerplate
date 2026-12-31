@@ -4,8 +4,8 @@
 Uso:
     python3 scripts/bootstrap.py <destino> --name "<nombre>" [--stack go|ts]...
         [--prefix tk] [--module <module>] [--person "<persona>"]
-        [--port 8890] [--description "<descripción>"]
-        [--tasks-ai-bin <ruta>] [--acm-init <ruta>]
+        [--port 8890] [--web-port 8765] [--description "<descripción>"]
+        [--tasks-ai-bin <ruta>] [--acm-bin <ruta>] [--acm-init <ruta>]
         [--no-install] [--dry-run] [--json]
 
 Construye el proyecto en un directorio temporal junto al destino y solo lo publica
@@ -37,6 +37,7 @@ STACK_ORDER = ["go", "ts"]
 DEFAULT_PREFIX = "tk"
 DEFAULT_PERSON = "Alfredo González P."
 DEFAULT_PORT = 8890
+DEFAULT_WEB_PORT = 8765
 DEFAULT_DESCRIPTION = "Proyecto local-first."
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -68,6 +69,25 @@ def resolve_tasks_ai_bin(explicit: str | None) -> Path | None:
         candidates.append(Path.home() / ".local" / "bin" / "tasks-ai")
         candidates.append(Path.home() / "PROJECTS" / "tasks-ai" / ".tasks-ai" / "bin" / "tasks-ai")
         found = shutil.which("tasks-ai")
+        if found:
+            candidates.append(Path(found))
+    for candidate in candidates:
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def resolve_acm_bin(explicit: str | None) -> Path | None:
+    """Busca el binario de acm: explícito, entorno, instalación global y PATH."""
+    candidates: list[Path] = []
+    if explicit:
+        candidates.append(Path(explicit).expanduser())
+    else:
+        env = os.environ.get("ACM_BIN")
+        if env:
+            candidates.append(Path(env).expanduser())
+        candidates.append(Path.home() / ".local" / "bin" / "acm")
+        found = shutil.which("acm")
         if found:
             candidates.append(Path(found))
     for candidate in candidates:
@@ -202,10 +222,17 @@ def run_command(
 def preflight(
     stacks: list[str],
     tasks_ai_explicit: str | None,
+    acm_bin_explicit: str | None,
     acm_init_explicit: str | None,
     no_install: bool,
-) -> tuple[Path, Path]:
-    """Comprueba herramientas y plantillas antes de escribir nada."""
+) -> tuple[Path, Path | None, Path | None]:
+    """Comprueba herramientas y plantillas antes de escribir nada.
+
+    Devuelve el binario de tasks-ai y el mecanismo de ACM elegido: el binario
+    `acm` con su comando `init` (preferente) o el `init.sh` heredado. Un
+    argumento explícito manda: `--acm-init` fuerza el script y `--acm-bin` el
+    binario.
+    """
     errors: list[str] = []
     if not BASE_DIR.is_dir():
         errors.append(f"no existe la plantilla base en {BASE_DIR}")
@@ -217,8 +244,6 @@ def preflight(
         errors.append("falta git en PATH")
     if shutil.which("bash") is None:
         errors.append("falta bash en PATH")
-    if shutil.which("sqlite3") is None:
-        errors.append("falta sqlite3 en PATH (lo necesita el init.sh de ACM)")
 
     tasks_ai_bin = resolve_tasks_ai_bin(tasks_ai_explicit)
     if tasks_ai_bin is None:
@@ -227,12 +252,33 @@ def preflight(
             "instálalo en ~/.local/bin o ten el repositorio tasks-ai en ~/PROJECTS/tasks-ai"
         )
 
-    acm_init = resolve_acm_init(acm_init_explicit)
-    if acm_init is None:
+    acm_bin: Path | None = None
+    acm_init: Path | None = None
+    if acm_init_explicit:
+        candidate = Path(acm_init_explicit).expanduser()
+        if candidate.is_file():
+            acm_init = candidate
+        else:
+            errors.append(f"no existe el init.sh de ACM indicado: {candidate}")
+    elif acm_bin_explicit:
+        candidate = Path(acm_bin_explicit).expanduser()
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            acm_bin = candidate
+        else:
+            errors.append(f"no existe el binario de ACM indicado: {candidate}")
+    else:
+        acm_bin = resolve_acm_bin(None)
+        if acm_bin is None:
+            acm_init = resolve_acm_init(None)
+
+    if acm_bin is None and acm_init is None:
         errors.append(
-            "no se encuentra el init.sh de ACM: pasa --acm-init, ACM_INIT o ten "
-            "Agent-Continuity-Memory en ~/PROJECTS/Agent-Continuity-Memory"
+            "no se encuentra ACM: pasa --acm-bin (o ACM_BIN), instala acm en "
+            "~/.local/bin, o pasa --acm-init (o ACM_INIT) con el init.sh de "
+            "Agent-Continuity-Memory"
         )
+    if acm_bin is None and shutil.which("sqlite3") is None:
+        errors.append("falta sqlite3 en PATH (lo necesita el init.sh de ACM)")
 
     if "go" in stacks and shutil.which("go") is None:
         errors.append("falta go en PATH para la capa Go")
@@ -243,8 +289,7 @@ def preflight(
         raise BootstrapError("; ".join(errors))
 
     assert tasks_ai_bin is not None
-    assert acm_init is not None
-    return tasks_ai_bin, acm_init
+    return tasks_ai_bin, acm_bin, acm_init
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -273,8 +318,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--person", default=DEFAULT_PERSON, help="Persona responsable del proyecto")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="Puerto del tablero")
+    parser.add_argument("--web-port", type=int, default=DEFAULT_WEB_PORT, help="Puerto de la documentación web")
     parser.add_argument("--tasks-ai-bin", default=None, help="Ruta al binario tasks-ai")
-    parser.add_argument("--acm-init", default=None, help="Ruta al init.sh de ACM")
+    parser.add_argument("--acm-bin", default=None, help="Ruta al binario acm")
+    parser.add_argument("--acm-init", default=None, help="Ruta al init.sh de ACM (alternativa a --acm-bin)")
     parser.add_argument("--no-install", action="store_true", help="No instalar dependencias npm")
     parser.add_argument("--dry-run", action="store_true", help="Enseña lo que haría sin escribir")
     parser.add_argument("--json", action="store_true", help="Salida JSON")
@@ -305,6 +352,10 @@ def bootstrap(args: argparse.Namespace) -> dict:
         )
     if not 1 <= args.port <= 65535:
         raise UsageError(f"puerto fuera de rango: {args.port}")
+    if not 1 <= args.web_port <= 65535:
+        raise UsageError(f"puerto web fuera de rango: {args.web_port}")
+    if args.web_port == args.port:
+        raise UsageError("--port y --web-port no pueden ser el mismo puerto")
 
     if dest.exists():
         if not dest.is_dir():
@@ -327,10 +378,11 @@ def bootstrap(args: argparse.Namespace) -> dict:
         "PERSON": person,
         "YEAR": str(dt.date.today().year),
         "PORT": str(args.port),
+        "WEB_PORT": str(args.web_port),
     }
 
-    tasks_ai_bin, acm_init = preflight(
-        stacks, args.tasks_ai_bin, args.acm_init, args.no_install
+    tasks_ai_bin, acm_bin, acm_init = preflight(
+        stacks, args.tasks_ai_bin, args.acm_bin, args.acm_init, args.no_install
     )
 
     layers = ["base", *stacks]
@@ -345,9 +397,12 @@ def bootstrap(args: argparse.Namespace) -> dict:
         "prefix": args.prefix,
         "person": person,
         "port": args.port,
+        "web_port": args.web_port,
         "stacks": layers,
         "tasks_ai_bin": str(tasks_ai_bin),
-        "acm_init": str(acm_init),
+        "acm_mechanism": "acm-init" if acm_bin else "init.sh",
+        "acm_bin": str(acm_bin) if acm_bin else None,
+        "acm_init": str(acm_init) if acm_init else None,
         "files": planned,
     }
 
@@ -395,7 +450,11 @@ def bootstrap(args: argparse.Namespace) -> dict:
 
         acm_env = os.environ.copy()
         acm_env["ACM_HOME"] = str(stage)
-        run_command(["bash", str(acm_init)], stage, "ACM init.sh", env=acm_env)
+        if acm_bin is not None:
+            run_command([str(acm_bin), "init"], stage, "acm init", env=acm_env)
+        else:
+            assert acm_init is not None
+            run_command(["bash", str(acm_init)], stage, "ACM init.sh", env=acm_env)
 
         if "go" in stacks:
             run_command(["go", "mod", "init", module], stage, "go mod init")
@@ -438,10 +497,17 @@ def render_text(result: dict) -> str:
     lines.append(f"Proyecto: {result['name']} ({result['slug']})")
     lines.append(f"Descripción: {result['description']}")
     lines.append(f"Capas: {', '.join(result['stacks'])}")
-    lines.append(f"Tablero: prefijo {result['prefix']}, puerto {result['port']}, persona {result['person']}")
+    lines.append(
+        f"Tablero: prefijo {result['prefix']}, puerto {result['port']}, "
+        f"persona {result['person']}"
+    )
+    lines.append(f"Documentación web: puerto {result['web_port']}")
     lines.append(f"Módulo Go: {result['module']}")
     lines.append(f"tasks-ai: {result['tasks_ai_bin']}")
-    lines.append(f"ACM init: {result['acm_init']}")
+    if result["acm_mechanism"] == "acm-init":
+        lines.append(f"ACM: acm init ({result['acm_bin']})")
+    else:
+        lines.append(f"ACM: init.sh ({result['acm_init']})")
     lines.append(f"Ficheros de plantilla: {len(result['files'])}")
     if result["dry_run"]:
         for rel in result["files"]:

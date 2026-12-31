@@ -20,7 +20,7 @@
 
 ```bash
 ./serve.sh                # tablero en http://127.0.0.1:{{PORT}} (start, status, stop)
-./serve-web.sh           # documentación web en http://127.0.0.1:8765 (start, status, stop)
+./serve-web.sh           # documentación web en http://127.0.0.1:{{WEB_PORT}} (start, status, stop)
 ./scripts/verify.sh      # puerta única de verificación del proyecto
 ```
 

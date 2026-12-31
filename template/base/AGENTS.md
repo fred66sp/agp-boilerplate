@@ -22,7 +22,7 @@ guarda el contenido: lo enlaza.
 | Etiquetas del tablero: tipos, estructura, ámbito y catálogo | [`.tasks-ai/CONTRATO_ETIQUETAS.md`](.tasks-ai/CONTRATO_ETIQUETAS.md) |
 | Catálogo enlazable para agentes | [`llms.txt`](llms.txt) |
 | Tablero local | [`serve.sh`](serve.sh) → `http://127.0.0.1:{{PORT}}` |
-| Documentación web del proyecto | [`docs/web/index.html`](docs/web/index.html) — [`serve-web.sh`](serve-web.sh) la sirve en `http://127.0.0.1:8765` |
+| Documentación web del proyecto | [`docs/web/index.html`](docs/web/index.html) — [`serve-web.sh`](serve-web.sh) la sirve en `http://127.0.0.1:{{WEB_PORT}}` |
 | Delegación de una tarea a un agente auxiliar | [`.pi/agents/tasks-ai-worker.md`](.pi/agents/tasks-ai-worker.md) |
 
 ## Encargo → qué leer antes → con qué se cierra

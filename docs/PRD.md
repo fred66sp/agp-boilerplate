@@ -40,8 +40,8 @@ esa copia manual.
 - Mantiene la plantilla base y las capas opcionales de Go y TypeScript.
 - Crea un proyecto nuevo con `scripts/bootstrap.py`, sustituyendo marcadores en rutas y
   contenido, inicializando Git en `main` sin crear commits.
-- Inicializa el tablero con `tasks-ai init`, exporta los ADR y crea la base de ACM con su
-  `init.sh`.
+- Inicializa el tablero con `tasks-ai init`, exporta los ADR y crea la base de ACM con
+  `acm init` (o con el `init.sh` de ACM como alternativa).
 - Rechaza destinos ocupados, valida argumentos, permite `--dry-run` y devuelve código de
   salida consistente (`0` éxito, `1` fallo operativo, `2` uso inválido).
 - Ejecuta una batería de pruebas que demuestra cada combinación de capas.
@@ -64,11 +64,12 @@ esa copia manual.
 | BOOT-05 | Sustituir los marcadores | Ningún fichero de texto generado contiene `{{`; los valores pedidos aparecen en `README.md`, `LICENSE`, `go.mod`, `package.json` y `.tasks-ai/settings.json` |
 | BOOT-06 | Inicializar tablero, ADR y memoria | `.tasks-ai/VERSION` = `0.2.0`; `tasks-ai aif` responde a `{"aif":"0.2"}`; `docs/decisions/README.md` existe con la cabecera generada; `.agent-memory/memory.db` tiene el esquema de ACM y `project_name` = slug |
 | BOOT-07 | Inicializar Git en `main` sin commits | `git branch --show-current` = `main`; `git rev-parse --verify HEAD` falla |
-| BOOT-08 | Rechazar destinos no válidos | Un destino no vacío devuelve 2 sin tocar su contenido; un slug, prefijo o puerto inválido devuelve 2 sin crear nada |
-| BOOT-09 | No dejar restos en los fallos | Si falta `tasks-ai` o el `init.sh` de ACM, devuelve 1, no crea el destino y no deja directorios `.bootstrap-*` |
+| BOOT-08 | Rechazar destinos no válidos | Un destino no vacío devuelve 2 sin tocar su contenido; un slug, prefijo o puerto inválido, o el mismo puerto para tablero y web, devuelve 2 sin crear nada |
+| BOOT-09 | No dejar restos en los fallos | Si falta `tasks-ai` o ACM (`acm` y `init.sh`), devuelve 1, no crea el destino y no deja directorios `.bootstrap-*` |
 | BOOT-10 | Simular sin escribir | `--dry-run` devuelve 0, imprime el plan e incluye las rutas de las capas pedidas, sin crear el destino ni el directorio temporal |
 | BOOT-11 | Verificar el boletín | `./scripts/verify.sh` pasa la sintaxis, comprueba que no hay ficheros de `template/` ignorados por Git y ejecuta toda la batería |
 | BOOT-12 | Dogfooding | El propio repositorio tiene tablero (`bp`, puerto 8894), memoria ACM, documentación raíz y puerta de verificación |
+| BOOT-13 | Materializar con `acm init` | Por defecto la memoria se crea con `acm init`; con `--acm-init` o sin `acm` disponible se usa el `init.sh` de ACM. `--port` y `--web-port` (distintos) quedan sustituidos en `serve.sh`, `serve-web.sh`, `AGENTS.md` y `README.md` |
 
 ## 5. Criterios de aceptación
 

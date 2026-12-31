@@ -28,9 +28,9 @@ proyecto nuevo vive exclusivamente bajo `template/`.
 1. **Validación**: slug de la carpeta destino (`^[a-z0-9][a-z0-9-]*$`), nombre y
    descripción no vacíos, prefijo (`^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`), puerto
    `1..65535`, y destino inexistente o vacío.
-2. **Preflight**: plantillas presentes; `git`, `bash`, `sqlite3`; binario `tasks-ai`;
-   `init.sh` de ACM; `go` si hay capa Go; `npm` si hay capa TypeScript y no se pasa
-   `--no-install`.
+2. **Preflight**: plantillas presentes; `git`, `bash`; binario `tasks-ai`; ACM por
+   `acm` (preferente) o `init.sh` (alternativa, que además exige `sqlite3`); `go` si hay
+   capa Go; `npm` si hay capa TypeScript y no se pasa `--no-install`.
 3. **Simulación**: con `--dry-run` termina aquí imprimiendo el plan y las rutas que
    generaría, sin escribir.
 4. **Construcción en un temporal**: crea `.bootstrap-<slug>-XXXX/<slug>` junto al
@@ -45,9 +45,10 @@ proyecto nuevo vive exclusivamente bajo `template/`.
    `CONTRATO_ETIQUETAS.md`, `VERSION`, `bin/tasks-ai` y la base) y
    `tasks-ai adr export --dir docs/decisions` (regenera el índice con la versión
    instalada).
-7. **Memoria ACM**: `ACM_HOME=<temporal> bash <init.sh>` crea `.agent-memory/memory.db`
-   con el esquema y los metadatos de ACM; el `project_name` de la base es el nombre de la
-   carpeta (`<slug>`), por eso el temporal interno se llama igual que el destino.
+7. **Memoria ACM**: `ACM_HOME=<temporal> acm init` (o `bash <init.sh>` si se pasó
+   `--acm-init` o no hay `acm`) crea `.agent-memory/memory.db` con el esquema y los
+   metadatos de ACM; el `project_name` de la base es el nombre de la carpeta (`<slug>`),
+   por eso el temporal interno se llama igual que el destino.
 8. **Capas**: `go mod init <módulo>` si hay Go; `npm install --no-audit --no-fund` si
    hay TypeScript y no se pasó `--no-install`.
 9. **Comprobación final**: si queda algún `{{` en un fichero de texto, falla y limpia.
@@ -104,9 +105,9 @@ proyecto nuevo vive exclusivamente bajo `template/`.
 ## 4. Marcadores
 
 `{{PROJECT_NAME}}`, `{{PROJECT_SLUG}}`, `{{PROJECT_DESCRIPTION}}`, `{{MODULE}}`,
-`{{PREFIX}}`, `{{PERSON}}`, `{{YEAR}}` y `{{PORT}}`. Se sustituyen en nombres de fichero y
-carpeta y en el contenido de los ficheros de texto. Un marcador desconocido en la
-plantilla es un error operativo.
+`{{PREFIX}}`, `{{PERSON}}`, `{{YEAR}}`, `{{PORT}}` y `{{WEB_PORT}}`. Se sustituyen en
+nombres de fichero y carpeta y en el contenido de los ficheros de texto. Un marcador
+desconocido en la plantilla es un error operativo.
 
 ## 5. De qué decisión sale cada pieza
 
@@ -114,6 +115,7 @@ plantilla es un error operativo.
   sistema (`verify-go.py`, `verify-ts.py`, `doc-inventory.py`), y resuelve sin trampas la
   sustitución, el JSON, los permisos y el rename atómico.
 - El tablero, la memoria y los ADR se generan con sus propias herramientas para no
-  congelar una versión falsa de sus contratos.
+  congelar una versión falsa de sus contratos: `tasks-ai init`, `acm init` (con caída a
+  `init.sh` si no hay binario `acm`) y `tasks-ai adr export`.
 - Las capas de stack se separan de la base para que un proyecto Go, TypeScript o mixto
   reciba solo lo que necesita.

@@ -19,9 +19,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import bootstrap  # noqa: E402
 
 TASKS_AI_BIN = bootstrap.resolve_tasks_ai_bin(None)
+ACM_BIN = bootstrap.resolve_acm_bin(None)
 ACM_INIT = bootstrap.resolve_acm_init(None)
-TOOLS_AVAILABLE = TASKS_AI_BIN is not None and ACM_INIT is not None
-TOOLS_REASON = "tasks-ai o el init.sh de ACM no están disponibles en esta máquina"
+TOOLS_AVAILABLE = TASKS_AI_BIN is not None and (ACM_BIN is not None or ACM_INIT is not None)
+TOOLS_REASON = "tasks-ai o ACM no están disponibles en esta máquina"
 NPM_AVAILABLE = shutil.which("npm") is not None
 NPM_REASON = "npm no está disponible en esta máquina"
 TMP_BASE = Path("/tmp/opencode") if Path("/tmp/opencode").is_dir() else None
@@ -100,14 +101,33 @@ class BootstrapTest(unittest.TestCase):
         self.assertIn("puerto", result.stderr)
         self.assertFalse(dest.exists())
 
+    def test_rejects_same_board_and_web_port(self) -> None:
+        dest = self.work / "same-port"
+        result = run_bootstrap(str(dest), "--name", "Malo", "--port", "9000", "--web-port", "9000")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("mismo puerto", result.stderr)
+        self.assertFalse(dest.exists())
+
     @unittest.skipUnless(TOOLS_AVAILABLE, TOOLS_REASON)
     def test_dry_run_writes_nothing(self) -> None:
         dest = self.work / "planned"
-        result = run_bootstrap(str(dest), "--name", "Planned", "--stack", "go", "--stack", "ts", "--dry-run")
+        result = run_bootstrap(
+            str(dest),
+            "--name",
+            "Planned",
+            "--stack",
+            "go",
+            "--stack",
+            "ts",
+            "--web-port",
+            "8799",
+            "--dry-run",
+        )
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Simulación", result.stdout)
         self.assertIn("cmd/planned/main.go", result.stdout)
+        self.assertIn("Documentación web: puerto 8799", result.stdout)
         self.assertFalse(dest.exists())
         self.assertEqual(list(self.work.glob(".bootstrap-*")), [])
 
@@ -160,11 +180,13 @@ class BootstrapTest(unittest.TestCase):
             "bs",
             "--port",
             "8895",
+            "--web-port",
+            "8795",
             "--no-install",
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_common(dest, prefix="bs", port=8895, person=bootstrap.DEFAULT_PERSON)
+        self.assert_common(dest, prefix="bs", port=8895, web_port=8795, person=bootstrap.DEFAULT_PERSON)
         self.assertTrue((dest / "docs" / "web" / "index.html").is_file())
         self.assertFalse((dest / "go.mod").exists())
         self.assertFalse((dest / "package.json").exists())
@@ -177,7 +199,7 @@ class BootstrapTest(unittest.TestCase):
         result = run_bootstrap(str(dest), "--name", "Go App", "--stack", "go", "--no-install")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_common(dest, prefix="tk", port=8890, person=bootstrap.DEFAULT_PERSON)
+        self.assert_common(dest, prefix="tk", port=8890, web_port=8765, person=bootstrap.DEFAULT_PERSON)
         self.assertIn("module github.com/fred66sp/go-app", (dest / "go.mod").read_text(encoding="utf-8"))
         self.assertTrue((dest / "cmd" / "go-app" / "main.go").is_file())
         self.assertTrue((dest / "cmd" / "go-app" / "main_test.go").is_file())
@@ -197,7 +219,7 @@ class BootstrapTest(unittest.TestCase):
         result = run_bootstrap(str(dest), "--name", "TS App", "--stack", "ts")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_common(dest, prefix="tk", port=8890, person=bootstrap.DEFAULT_PERSON)
+        self.assert_common(dest, prefix="tk", port=8890, web_port=8765, person=bootstrap.DEFAULT_PERSON)
         self.assertTrue((dest / "package-lock.json").is_file())
         self.assertTrue((dest / "src" / "greet.test.ts").is_file())
         self.assertFalse((dest / "go.mod").exists())
@@ -237,10 +259,12 @@ class BootstrapTest(unittest.TestCase):
             "fa",
             "--port",
             "8896",
+            "--web-port",
+            "8796",
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_common(dest, prefix="fa", port=8896, person=bootstrap.DEFAULT_PERSON)
+        self.assert_common(dest, prefix="fa", port=8896, web_port=8796, person=bootstrap.DEFAULT_PERSON)
         self.assertTrue((dest / "go.mod").is_file())
         self.assertTrue((dest / "package.json").is_file())
         self.assertTrue((dest / "package-lock.json").is_file())
@@ -251,9 +275,44 @@ class BootstrapTest(unittest.TestCase):
         self.assertIn("[ok] go test", verify.stdout)
         self.assertIn("[ok] typecheck", verify.stdout)
 
+
+    @unittest.skipUnless(TASKS_AI_BIN and ACM_BIN, "el binario acm no está disponible")
+    def test_prefers_acm_init_when_available(self) -> None:
+        dest = self.work / "acm-preferred"
+        result = run_bootstrap(str(dest), "--name", "ACM Preferido", "--no-install")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ACM: acm init", result.stdout)
+
+    @unittest.skipUnless(TASKS_AI_BIN and ACM_INIT, "el init.sh de ACM no está disponible")
+    def test_acm_init_fallback_uses_init_sh(self) -> None:
+        dest = self.work / "acm-fallback"
+        result = run_bootstrap(
+            str(dest),
+            "--name",
+            "ACM Fallback",
+            "--acm-init",
+            str(ACM_INIT),
+            "--no-install",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ACM: init.sh", result.stdout)
+        connection = sqlite3.connect(dest / ".agent-memory" / "memory.db")
+        try:
+            tables = connection.execute(
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN "
+                "('meta','sessions','observations','checkpoints','preferences')"
+            ).fetchone()[0]
+        finally:
+            connection.close()
+        self.assertEqual(tables, 5)
+
     # --- comprobaciones comunes -----------------------------------------------------
 
-    def assert_common(self, dest: Path, *, prefix: str, port: int, person: str) -> None:
+    def assert_common(
+        self, dest: Path, *, prefix: str, port: int, web_port: int, person: str
+    ) -> None:
         self.assertTrue(dest.is_dir())
         self.assertEqual(list(self.work.glob(".bootstrap-*")), [])
         self.assert_no_placeholders(dest)
@@ -308,6 +367,15 @@ class BootstrapTest(unittest.TestCase):
         self.assertEqual(settings["person"], person)
         self.assertEqual(settings["http"]["port"], port)
         self.assertEqual((dest / ".tasks-ai" / "VERSION").read_text(encoding="utf-8").strip(), "0.2.0")
+
+        serve_sh = (dest / "serve.sh").read_text(encoding="utf-8")
+        self.assertIn(f"port:-{port}", serve_sh)
+        serve_web_sh = (dest / "serve-web.sh").read_text(encoding="utf-8")
+        self.assertIn(f"PORT:-{web_port}", serve_web_sh)
+        agents = (dest / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn(f"http://127.0.0.1:{web_port}", agents)
+        readme = (dest / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"http://127.0.0.1:{web_port}", readme)
 
         connection = sqlite3.connect(dest / ".agent-memory" / "memory.db")
         try:
