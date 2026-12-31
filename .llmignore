@@ -1,0 +1,5 @@
+# El registro del runner no se toca a mano: la fase la decide la herramienta.
+.run/orchestrator-runner.json
+
+# Memoria ACM del proyecto: todo acceso legítimo pasa por su interfaz `acm`.
+.agent-memory/

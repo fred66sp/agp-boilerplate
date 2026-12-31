@@ -1,0 +1,12 @@
+{
+  "prefix": "bp",
+  "person": "Alfredo González P.",
+  "db": "tasks.db",
+  "http": {
+    "host": "127.0.0.1",
+    "port": 8894
+  },
+  "log": {
+    "level": "info"
+  }
+}

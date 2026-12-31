@@ -1,0 +1,23 @@
+# {{PROJECT_NAME}}
+
+> {{PROJECT_DESCRIPTION}}
+
+## Documentación
+
+- [README del proyecto](README.md)
+- [Mapa del repositorio para agentes](AGENTS.md)
+- [PRD — requisitos, alcance y criterios de aceptación](docs/PRD.md)
+- [Arquitectura](docs/architecture.md)
+- [Contratos](docs/contracts.md)
+- [Desarrollo y verificación](docs/development.md)
+- [Riesgos y deuda](docs/known-risks.md)
+- [Decisiones de arquitectura (ADR)](docs/decisions/README.md) — exportación generada del tablero
+- [Política Git y contribución](CONTRIBUTING.md)
+- [Registro de cambios](CHANGELOG.md)
+- [Documentación web (HTML)](docs/web/index.html)
+
+## Sistema de trabajo
+
+- [`.tasks-ai/AGENTS.md`](.tasks-ai/AGENTS.md) — contrato del tablero de tareas
+- [`.tasks-ai/CONTRATO_ETIQUETAS.md`](.tasks-ai/CONTRATO_ETIQUETAS.md) — tipos, estructura y catálogo de etiquetas
+- [`.pi/agents/tasks-ai-worker.md`](.pi/agents/tasks-ai-worker.md) — agente de delegación del tablero

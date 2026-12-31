@@ -1,0 +1,12 @@
+# Plantillas: se auditan en el proyecto generado, donde existen todos los ficheros que
+# enlazan (.tasks-ai se crea al materializar).
+template/
+
+# Estado local y generado
+.tasks-ai/
+.agent-memory/
+.atl/
+.run/
+.explanations/
+.opencode/
+.pi/

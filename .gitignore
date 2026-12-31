@@ -1,0 +1,44 @@
+# Estado local de este repositorio. Las reglas llevan barra inicial para no
+# afectar al contenido de template/, que se copia tal cual a los proyectos nuevos.
+
+/.atl/
+/.codegraph/
+/.playwright-cli/
+/.impeccable/
+/.run/
+/.explanations/
+/.tasks-ai/tasks.db
+/.tasks-ai/tasks.db-wal
+/.tasks-ai/tasks.db-shm
+/.tasks-ai/bin/
+/.tasks-ai/extensions/
+/.agent-memory/
+/.opencode/
+/.pi/subagents.json
+
+# Dependencias y salidas
+node_modules/
+.npm-cache/
+/dist/
+/coverage/
+/bin/
+__pycache__/
+*.pyc
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.code-workspace
+
+# Registros y entorno
+*.log
+npm-debug.log*
+.env
+.env.local
+.env.*.local
+
+# Marcadores de zona de seguridad de Windows (ADS)
+*:Zone.Identifier

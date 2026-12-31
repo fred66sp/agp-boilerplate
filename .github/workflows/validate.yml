@@ -1,0 +1,38 @@
+# Verificación del boletín en cada cambio. Las pruebas que necesitan tasks-ai, ACM, Go o npm
+# se omiten si la herramienta no existe en el entorno, y lo declaran.
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Verificación
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Preparar Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Preparar Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Preparar Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Ejecutar la puerta
+        run: ./scripts/verify.sh

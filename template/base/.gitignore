@@ -1,0 +1,58 @@
+# Dependencias y cachés de herramientas
+node_modules/
+.npm-cache/
+
+# Directorios de herramientas locales
+.atl/
+.codegraph/
+.playwright-cli/
+.impeccable/
+
+# Estado local del arnés de OpenCode: los comandos del proyecto sí viajan.
+.opencode/*
+!.opencode/commands/
+
+# El modelo elegido para el subagente con /gentle:models no viaja: es de esta máquina.
+.pi/subagents.json
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.code-workspace
+
+# Registros
+*.log
+npm-debug.log*
+
+# Marcadores de zona de seguridad de Windows (ADS)
+*:Zone.Identifier
+
+# Entorno: nunca se versiona, las claves no viajan en el repositorio
+.env
+.env.local
+.env.*.local
+
+# Base del tablero: vive en esta máquina y no viaja. Un binario de SQLite no se
+# fusiona, así que cada máquina tiene el suyo.
+.tasks-ai/tasks.db
+.tasks-ai/tasks.db-wal
+.tasks-ai/tasks.db-shm
+.tasks-ai/bin/
+.tasks-ai/extensions/
+
+# Memoria ACM del agente: vive en esta máquina.
+.agent-memory/
+
+# Salidas generadas
+bin/
+coverage/
+dist/
+
+# Pid y registros de los servidores que levantan serve.sh y serve-web.sh
+.run/
+
+# Artefactos desechables de revisión que genera la skill explain-html
+.explanations/
