@@ -44,6 +44,8 @@ Ejecuta:
    - fallos limpios cuando falta `tasks-ai` o ACM;
    - memoria ACM con `acm init` por defecto y con `--acm-init` como alternativa;
    - puertos del tablero (`--port`) y de la documentación (`--web-port`) sustituidos;
+   - codegraph: índice creado si está disponible, omisión con `--no-codegraph`, error sin
+     restos con `--codegraph-bin` inexistente y aviso sin corte si no está disponible;
    - base sola: ficheros comunes, `.tasks-ai` 0.2.0, descubrimiento AIF, esquema ACM con
      `project_name` = slug, `docs/decisions/README.md` generado, Git en `main` sin commits y
      sin marcadores residuales;
@@ -53,8 +55,10 @@ Ejecuta:
      en verde tras `npm install`, y error claro si faltan `node_modules`;
    - base + Go + TypeScript: ambas puertas a través de `scripts/verify.sh`.
 
-La batería completa necesita `tasks-ai`, `acm` (o el `init.sh` de ACM), `go` y `npm`; si
-falta alguna herramienta, los casos que la necesitan se omiten y se declara el motivo.
+La batería completa necesita `tasks-ai`, `acm` (o el `init.sh` de ACM), `go` y `npm`;
+`codegraph` es opcional: si está disponible se prueba su inicialización y si falta se
+prueba el aviso sin corte. Si falta alguna otra herramienta, los casos que la necesitan se
+omiten y se declara el motivo.
 
 ## Mantener las plantillas
 
@@ -64,8 +68,9 @@ falta alguna herramienta, los casos que la necesitan se omiten y se declara el m
 - **Actualizar el tablero de un proyecto generado**: se hace en el proyecto con
   `.tasks-ai/bin/tasks-ai upgrade`; el boletín no guarda copias del contrato del tablero.
 - **Actualizar dependencias de la capa TypeScript**: cambia las versiones exactas en
-  `template/stacks/typescript/package.json` y pasa la batería; la prueba ejecuta
-  `npm install`, `typecheck`, `lint`, `test` y `build` reales.
+  `template/stacks/typescript/package.json` (Biome, TypeScript, Vite y Vitest) y pasa la
+  batería; la prueba ejecuta `npm install`, `typecheck`, `lint` (Biome), `test` y `build`
+  reales.
 - **Actualizar la capa Go**: cambia `.golangci.yml`, `Makefile` o los workflows y pasa la
   batería; la prueba ejecuta `scripts/verify-go.sh` real.
 

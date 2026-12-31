@@ -10,6 +10,7 @@ Cómo está organizado el repositorio, cómo se trabaja en él y cómo se ejecut
 | `docs/decisions/` | La exportación generada de los ADR: un archivo por decisión durable |
 | `docs/web/` | La documentación HTML: [`index.html`](web/index.html) enlaza a los documentos |
 | `.tasks-ai/` | El tablero del proyecto: instrucciones, contrato de etiquetas, ajustes y versión |
+| `.codegraph/` | Índice local de CodeGraph, creado al materializar el proyecto; no viaja en Git |
 | `.agent-memory/` | La memoria ACM de la sesión (estado local, no viaja) |
 | `.pi/` | El agente de delegación del tablero (`agents/tasks-ai-worker.md`) |
 | `.opencode/` | Comandos de OpenCode del proyecto |

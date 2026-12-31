@@ -6,6 +6,7 @@ Uso:
         [--prefix tk] [--module <module>] [--person "<persona>"]
         [--port 8890] [--web-port 8765] [--description "<descripción>"]
         [--tasks-ai-bin <ruta>] [--acm-bin <ruta>] [--acm-init <ruta>]
+        [--codegraph-bin <ruta>] [--no-codegraph]
         [--no-install] [--dry-run] [--json]
 
 Construye el proyecto en un directorio temporal junto al destino y solo lo publica
@@ -108,6 +109,25 @@ def resolve_acm_init(explicit: str | None) -> Path | None:
             return candidate
     candidate = Path.home() / "PROJECTS" / "Agent-Continuity-Memory" / "init.sh"
     return candidate if candidate.is_file() else None
+
+
+def resolve_codegraph_bin(explicit: str | None) -> Path | None:
+    """Busca el binario de codegraph: explícito, entorno, instalación local y PATH."""
+    candidates: list[Path] = []
+    if explicit:
+        candidates.append(Path(explicit).expanduser())
+    else:
+        env = os.environ.get("CODEGRAPH_BIN")
+        if env:
+            candidates.append(Path(env).expanduser())
+        candidates.append(Path.home() / ".local" / "bin" / "codegraph")
+        found = shutil.which("codegraph")
+        if found:
+            candidates.append(Path(found))
+    for candidate in candidates:
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return candidate
+    return None
 
 
 def parse_stacks(values: list[str] | None) -> list[str]:
@@ -224,8 +244,10 @@ def preflight(
     tasks_ai_explicit: str | None,
     acm_bin_explicit: str | None,
     acm_init_explicit: str | None,
+    codegraph_explicit: str | None,
+    no_codegraph: bool,
     no_install: bool,
-) -> tuple[Path, Path | None, Path | None]:
+) -> tuple[Path, Path | None, Path | None, Path | None]:
     """Comprueba herramientas y plantillas antes de escribir nada.
 
     Devuelve el binario de tasks-ai y el mecanismo de ACM elegido: el binario
@@ -280,6 +302,17 @@ def preflight(
     if acm_bin is None and shutil.which("sqlite3") is None:
         errors.append("falta sqlite3 en PATH (lo necesita el init.sh de ACM)")
 
+    codegraph_bin: Path | None = None
+    if not no_codegraph:
+        if codegraph_explicit:
+            candidate = Path(codegraph_explicit).expanduser()
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                codegraph_bin = candidate
+            else:
+                errors.append(f"no existe el binario de codegraph indicado: {candidate}")
+        else:
+            codegraph_bin = resolve_codegraph_bin(None)
+
     if "go" in stacks and shutil.which("go") is None:
         errors.append("falta go en PATH para la capa Go")
     if "ts" in stacks and not no_install and shutil.which("npm") is None:
@@ -289,7 +322,7 @@ def preflight(
         raise BootstrapError("; ".join(errors))
 
     assert tasks_ai_bin is not None
-    return tasks_ai_bin, acm_bin, acm_init
+    return tasks_ai_bin, acm_bin, acm_init, codegraph_bin
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -322,6 +355,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tasks-ai-bin", default=None, help="Ruta al binario tasks-ai")
     parser.add_argument("--acm-bin", default=None, help="Ruta al binario acm")
     parser.add_argument("--acm-init", default=None, help="Ruta al init.sh de ACM (alternativa a --acm-bin)")
+    parser.add_argument("--codegraph-bin", default=None, help="Ruta al binario codegraph")
+    parser.add_argument(
+        "--no-codegraph",
+        action="store_true",
+        help="No inicializar el índice local de codegraph",
+    )
     parser.add_argument("--no-install", action="store_true", help="No instalar dependencias npm")
     parser.add_argument("--dry-run", action="store_true", help="Enseña lo que haría sin escribir")
     parser.add_argument("--json", action="store_true", help="Salida JSON")
@@ -381,9 +420,22 @@ def bootstrap(args: argparse.Namespace) -> dict:
         "WEB_PORT": str(args.web_port),
     }
 
-    tasks_ai_bin, acm_bin, acm_init = preflight(
-        stacks, args.tasks_ai_bin, args.acm_bin, args.acm_init, args.no_install
+    tasks_ai_bin, acm_bin, acm_init, codegraph_bin = preflight(
+        stacks,
+        args.tasks_ai_bin,
+        args.acm_bin,
+        args.acm_init,
+        args.codegraph_bin,
+        args.no_codegraph,
+        args.no_install,
     )
+
+    warnings: list[str] = []
+    if codegraph_bin is None and not args.no_codegraph:
+        warnings.append(
+            "codegraph no está disponible: no se inicializa el índice local; "
+            "pasa --codegraph-bin, define CODEGRAPH_BIN o instálalo en ~/.local/bin"
+        )
 
     layers = ["base", *stacks]
     planned = planned_template_files(values, stacks)
@@ -403,6 +455,8 @@ def bootstrap(args: argparse.Namespace) -> dict:
         "acm_mechanism": "acm-init" if acm_bin else "init.sh",
         "acm_bin": str(acm_bin) if acm_bin else None,
         "acm_init": str(acm_init) if acm_init else None,
+        "codegraph_bin": str(codegraph_bin) if codegraph_bin else None,
+        "warnings": warnings,
         "files": planned,
     }
 
@@ -465,6 +519,13 @@ def bootstrap(args: argparse.Namespace) -> dict:
                 "npm install",
             )
 
+        if codegraph_bin is not None:
+            run_command(
+                [str(codegraph_bin), "init", "--yes", "."],
+                stage,
+                "codegraph init",
+            )
+
         leftovers = find_remaining_placeholders(stage)
         if leftovers:
             raise BootstrapError(
@@ -508,6 +569,10 @@ def render_text(result: dict) -> str:
         lines.append(f"ACM: acm init ({result['acm_bin']})")
     else:
         lines.append(f"ACM: init.sh ({result['acm_init']})")
+    if result["codegraph_bin"]:
+        lines.append(f"codegraph: {result['codegraph_bin']} (init automático)")
+    else:
+        lines.append("codegraph: no se inicializa")
     lines.append(f"Ficheros de plantilla: {len(result['files'])}")
     if result["dry_run"]:
         for rel in result["files"]:
@@ -532,6 +597,9 @@ def main(argv: list[str] | None = None) -> int:
     except BootstrapError as exc:
         print(f"bootstrap: {exc}", file=sys.stderr)
         return 1
+
+    for warning in result.get("warnings", []):
+        print(f"bootstrap: aviso: {warning}", file=sys.stderr)
 
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))

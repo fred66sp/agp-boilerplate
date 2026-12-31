@@ -42,6 +42,8 @@ esa copia manual.
   contenido, inicializando Git en `main` sin crear commits.
 - Inicializa el tablero con `tasks-ai init`, exporta los ADR y crea la base de ACM con
   `acm init` (o con el `init.sh` de ACM como alternativa).
+- Inicializa el índice local de codegraph con `codegraph init --yes .` cuando el binario
+  está disponible.
 - Rechaza destinos ocupados, valida argumentos, permite `--dry-run` y devuelve código de
   salida consistente (`0` éxito, `1` fallo operativo, `2` uso inválido).
 - Ejecuta una batería de pruebas que demuestra cada combinación de capas.
@@ -70,6 +72,8 @@ esa copia manual.
 | BOOT-11 | Verificar el boletín | `./scripts/verify.sh` pasa la sintaxis, comprueba que no hay ficheros de `template/` ignorados por Git y ejecuta toda la batería |
 | BOOT-12 | Dogfooding | El propio repositorio tiene tablero (`bp`, puerto 8894), memoria ACM, documentación raíz y puerta de verificación |
 | BOOT-13 | Materializar con `acm init` | Por defecto la memoria se crea con `acm init`; con `--acm-init` o sin `acm` disponible se usa el `init.sh` de ACM. `--port` y `--web-port` (distintos) quedan sustituidos en `serve.sh`, `serve-web.sh`, `AGENTS.md` y `README.md` |
+| BOOT-14 | Inicializar codegraph | Si `codegraph` está disponible, el proyecto generado tiene `.codegraph/codegraph.db` y `.codegraph/` no aparece en el estado de Git; `--no-codegraph` lo omite; si no está disponible se avisa por stderr y se continúa; `--codegraph-bin` inexistente devuelve 1 sin dejar destino ni temporales |
+| BOOT-15 | Usar Biome en TypeScript | La capa TypeScript incluye `biome.json`, los scripts `lint` (`biome check .`) y `format` (`biome check --write .`), y `scripts/verify-ts.sh` ejecuta `lint` antes de `test` y `build` |
 
 ## 5. Criterios de aceptación
 

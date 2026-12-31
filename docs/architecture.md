@@ -29,8 +29,9 @@ proyecto nuevo vive exclusivamente bajo `template/`.
    descripción no vacíos, prefijo (`^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`), puerto
    `1..65535`, y destino inexistente o vacío.
 2. **Preflight**: plantillas presentes; `git`, `bash`; binario `tasks-ai`; ACM por
-   `acm` (preferente) o `init.sh` (alternativa, que además exige `sqlite3`); `go` si hay
-   capa Go; `npm` si hay capa TypeScript y no se pasa `--no-install`.
+   `acm` (preferente) o `init.sh` (alternativa, que además exige `sqlite3`); `codegraph`
+   opcional (`--codegraph-bin`, `CODEGRAPH_BIN`, `~/.local/bin/codegraph` o PATH); `go`
+   si hay capa Go; `npm` si hay capa TypeScript y no se pasa `--no-install`.
 3. **Simulación**: con `--dry-run` termina aquí imprimiendo el plan y las rutas que
    generaría, sin escribir.
 4. **Construcción en un temporal**: crea `.bootstrap-<slug>-XXXX/<slug>` junto al
@@ -51,10 +52,13 @@ proyecto nuevo vive exclusivamente bajo `template/`.
    por eso el temporal interno se llama igual que el destino.
 8. **Capas**: `go mod init <módulo>` si hay Go; `npm install --no-audit --no-fund` si
    hay TypeScript y no se pasó `--no-install`.
-9. **Comprobación final**: si queda algún `{{` en un fichero de texto, falla y limpia.
-10. **Publicación**: si el destino existía vacío se retira; se renombra el directorio de
+9. **Índice codegraph**: si hay binario `codegraph` y no se pasó `--no-codegraph`, ejecuta
+   `codegraph init --yes .` en el temporal. Si no está disponible, añade un aviso a stderr y
+   continúa: `.codegraph/` es estado local e ignorado por `.gitignore`.
+10. **Comprobación final**: si queda algún `{{` en un fichero de texto, falla y limpia.
+11. **Publicación**: si el destino existía vacío se retira; se renombra el directorio de
     etapa al destino (rename atómico) y se retira el temporal.
-11. **Limpieza**: cualquier excepción borra el temporal y deja el sistema intacto.
+12. **Limpieza**: cualquier excepción borra el temporal y deja el sistema intacto.
 
 ## 3. Capas y responsabilidades
 
@@ -65,7 +69,7 @@ proyecto nuevo vive exclusivamente bajo `template/`.
 | `AGENTS.md` | Mapa de fuentes canónicas del proyecto nuevo; incluye la redacción de ACM 0.2.0 (sin montaje `db-ai`) |
 | `CONTRIBUTING.md` | Política Git y verificación (`./scripts/verify.sh`) |
 | `README.md`, `CHANGELOG.md`, `LICENSE`, `llms.txt` | Presentación, historial, licencia y catálogo para agentes |
-| `.gitattributes`, `.gitignore`, `llmignore` | LF en todo texto; estado local fuera de Git; `.llmignore` materializado como `.llmignore` |
+| `.gitattributes`, `.gitignore`, `llmignore` | LF en todo texto; estado local fuera de Git (incluido `.codegraph/`); `.llmignore` materializado como `.llmignore` |
 | `.doc-inventory-ignore` | Excluye del inventario documental el estado local y la exportación de ADR |
 | `opencode.jsonc`, `.pi/settings.json`, `.pi/agents/tasks-ai-worker.md`, `.opencode/commands/session-acm-start.md` | Integración del arnés y del agente de delegación |
 | `serve.sh`, `serve-web.sh` | Servidores en segundo plano con pid y registro en `.run/`; el del tablero usa `.tasks-ai/bin/tasks-ai` ya instalado |
@@ -91,7 +95,8 @@ proyecto nuevo vive exclusivamente bajo `template/`.
 
 - `package.json`: scripts `dev`, `build`, `preview`, `typecheck`, `lint`, `format`, `test`;
   dependencias fijadas `typescript 7.1.2`, `vite 8.4.6`, `vitest 5.1.2`,
-  `@biomejs/biome 2.6.12`.
+  `@biomejs/biome 2.6.12`. Biome es el linter y formateador del stack (`lint` ejecuta
+  `biome check .` y `format`, `biome check --write .`).
 - `tsconfig.json` estricto (`strict`, `noUncheckedIndexedAccess`,
   `exactOptionalPropertyTypes`), `vite.config.ts` con la configuración de Vitest y
   `biome.json` para formato y lint.
@@ -119,3 +124,6 @@ desconocido en la plantilla es un error operativo.
   `init.sh` si no hay binario `acm`) y `tasks-ai adr export`.
 - Las capas de stack se separan de la base para que un proyecto Go, TypeScript o mixto
   reciba solo lo que necesita.
+- codegraph se inicializa por defecto, pero es opcional: si el binario falta se avisa y el
+  proyecto sigue siendo válido; `.codegraph/` queda fuera de Git y se puede regenerar en
+  cualquier momento con `codegraph init`.

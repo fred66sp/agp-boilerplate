@@ -22,13 +22,16 @@ repositorio Git (`main`, sin commits) e instala las herramientas del sistema:
 - **Generado por las herramientas, no copiado**: `.tasks-ai/` (con `tasks-ai init`),
   `.agent-memory/memory.db` (con `acm init`; si no hay binario `acm`, con el `init.sh` de
   ACM como alternativa) y `docs/decisions/README.md` (con `tasks-ai adr export`).
+- **Índice local de codegraph**: si el binario `codegraph` está disponible, ejecuta
+  `codegraph init --yes .` para dejar `.codegraph/` (ignorado por Git). Con
+  `--no-codegraph` se omite; si no está disponible se avisa por stderr y se continúa sin él.
 - El `.llmignore` de la plantilla vive en `template/base/llmignore` y el materializador lo
   copia como `.llmignore`.
 - **Capa Go**: `go.mod`, `cmd/<slug>/main.go` con su prueba, `.golangci.yml`, `Makefile`,
   `scripts/verify-go.sh` y los workflows `tests.yml`, `lint.yml` y `security.yml`.
-- **Capa TypeScript**: `package.json`, `tsconfig.json`, `biome.json`, `vite.config.ts`,
-  `index.html`, `src/` con una función pura y su prueba, `scripts/verify-ts.sh` y el
-  workflow `validate.yml`.
+- **Capa TypeScript**: `package.json` (scripts de Biome `lint`/`format`), `tsconfig.json`,
+  `biome.json` (linter y formateador Biome), `vite.config.ts`, `index.html`, `src/` con una
+  función pura y su prueba, `scripts/verify-ts.sh` y el workflow `validate.yml`.
 
 ## Requisitos
 
@@ -39,6 +42,8 @@ repositorio Git (`main`, sin commits) e instala las herramientas del sistema:
   o el `PATH`; ejecuta `acm init`. Alternativa: `--acm-init`/`ACM_INIT` o
   `~/PROJECTS/Agent-Continuity-Memory/init.sh`, que además requiere `sqlite3`.
 - Go 1.27 solo si se pide la capa Go; Node y npm solo si se pide la capa TypeScript.
+- Opcional: binario `codegraph` para inicializar el índice local: se resuelve por
+  `--codegraph-bin`, `CODEGRAPH_BIN`, `~/.local/bin/codegraph` o el `PATH`.
 
 ## Uso
 
@@ -55,6 +60,8 @@ python3 scripts/bootstrap.py /ruta/del/proyecto \
   [--tasks-ai-bin <ruta>] \
   [--acm-bin <ruta>] \
   [--acm-init <ruta>] \
+  [--codegraph-bin <ruta>] \
+  [--no-codegraph] \
   [--no-install] \
   [--dry-run] \
   [--json]
@@ -70,6 +77,8 @@ python3 scripts/bootstrap.py /ruta/del/proyecto \
   `package-lock.json`).
 - Por defecto se usa `acm init`; si se pasa `--acm-init` (o no hay `acm` y sí el `init.sh`
   del repositorio `Agent-Continuity-Memory`), se usa `bash init.sh` con `ACM_HOME`.
+- Por defecto se ejecuta `codegraph init --yes .` si `codegraph` está disponible;
+  `--no-codegraph` lo omite y un `--codegraph-bin` inexistente es un error (código 1).
 - El proyecto se construye en un directorio temporal junto al destino y se publica con un
   rename atómico solo si todo termina bien.
 - No se crea ningún commit: el repositorio queda en `main` con los ficheros sin preparar.

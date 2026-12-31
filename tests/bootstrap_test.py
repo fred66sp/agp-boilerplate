@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -21,17 +22,23 @@ import bootstrap  # noqa: E402
 TASKS_AI_BIN = bootstrap.resolve_tasks_ai_bin(None)
 ACM_BIN = bootstrap.resolve_acm_bin(None)
 ACM_INIT = bootstrap.resolve_acm_init(None)
+CODEGRAPH_BIN = bootstrap.resolve_codegraph_bin(None)
 TOOLS_AVAILABLE = TASKS_AI_BIN is not None and (ACM_BIN is not None or ACM_INIT is not None)
 TOOLS_REASON = "tasks-ai o ACM no están disponibles en esta máquina"
+CODEGRAPH_AVAILABLE = CODEGRAPH_BIN is not None
+CODEGRAPH_REASON = "codegraph no está disponible en esta máquina"
 NPM_AVAILABLE = shutil.which("npm") is not None
 NPM_REASON = "npm no está disponible en esta máquina"
 TMP_BASE = Path("/tmp/opencode") if Path("/tmp/opencode").is_dir() else None
 
 
-def run_bootstrap(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+def run_bootstrap(
+    *args: str, cwd: Path | None = None, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, str(BOOTSTRAP), *args],
         cwd=str(cwd) if cwd else None,
+        env=env,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -276,6 +283,79 @@ class BootstrapTest(unittest.TestCase):
         self.assertIn("[ok] typecheck", verify.stdout)
 
 
+    @unittest.skipUnless(TOOLS_AVAILABLE and CODEGRAPH_AVAILABLE, TOOLS_REASON + " o " + CODEGRAPH_REASON)
+    def test_initializes_codegraph(self) -> None:
+        dest = self.work / "codegraph-app"
+        result = run_bootstrap(str(dest), "--name", "CodeGraph App", "--no-install")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("codegraph:", result.stdout)
+        self.assertTrue((dest / ".codegraph" / "codegraph.db").is_file())
+        status = subprocess.run(
+            [str(CODEGRAPH_BIN), "status", str(dest)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        self.assertEqual(status.returncode, 0, status.stdout + status.stderr)
+        untracked = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=all"],
+            cwd=str(dest),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertNotIn(".codegraph", untracked.stdout)
+
+    @unittest.skipUnless(TOOLS_AVAILABLE, TOOLS_REASON)
+    def test_no_codegraph_flag_skips_index(self) -> None:
+        dest = self.work / "no-codegraph"
+        result = run_bootstrap(str(dest), "--name", "Sin CodeGraph", "--no-codegraph", "--no-install")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((dest / ".codegraph").exists())
+        self.assertIn("codegraph: no se inicializa", result.stdout)
+
+    @unittest.skipUnless(TOOLS_AVAILABLE, TOOLS_REASON)
+    def test_missing_codegraph_binary_fails_without_trace(self) -> None:
+        dest = self.work / "bad-codegraph"
+        result = run_bootstrap(
+            str(dest),
+            "--name",
+            "CodeGraph Malo",
+            "--codegraph-bin",
+            str(self.work / "no-existe-codegraph"),
+        )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("codegraph", result.stderr)
+        self.assertFalse(dest.exists())
+        self.assertEqual(list(self.work.glob(".bootstrap-*")), [])
+
+    @unittest.skipUnless(TOOLS_AVAILABLE, TOOLS_REASON)
+    def test_missing_codegraph_auto_warns_and_continues(self) -> None:
+        dest = self.work / "no-codegraph-path"
+        fake_home = self.work / "home"
+        fake_home.mkdir()
+        env = os.environ.copy()
+        env["HOME"] = str(fake_home)
+        env["PATH"] = "/usr/bin:/bin"
+        env["TASKS_AI_BIN"] = str(TASKS_AI_BIN)
+        if ACM_BIN is not None:
+            env["ACM_BIN"] = str(ACM_BIN)
+        elif ACM_INIT is not None:
+            env["ACM_INIT"] = str(ACM_INIT)
+        result = run_bootstrap(
+            str(dest), "--name", "Sin CodeGraph en PATH", "--no-install", env=env
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("codegraph no está disponible", result.stderr)
+        self.assertIn("codegraph: no se inicializa", result.stdout)
+        self.assertTrue(dest.is_dir())
+        self.assertFalse((dest / ".codegraph").exists())
+
     @unittest.skipUnless(TASKS_AI_BIN and ACM_BIN, "el binario acm no está disponible")
     def test_prefers_acm_init_when_available(self) -> None:
         dest = self.work / "acm-preferred"
@@ -376,6 +456,9 @@ class BootstrapTest(unittest.TestCase):
         self.assertIn(f"http://127.0.0.1:{web_port}", agents)
         readme = (dest / "README.md").read_text(encoding="utf-8")
         self.assertIn(f"http://127.0.0.1:{web_port}", readme)
+
+        if CODEGRAPH_AVAILABLE:
+            self.assertTrue((dest / ".codegraph" / "codegraph.db").is_file())
 
         connection = sqlite3.connect(dest / ".agent-memory" / "memory.db")
         try:

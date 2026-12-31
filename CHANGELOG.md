@@ -8,6 +8,9 @@ al publicar; la historia de cada cambio, commit a commit, vive en Git.
 
 ### Añadido
 
+- Inicialización automática del índice local de codegraph (`codegraph init --yes .`) al
+  materializar un proyecto, con `--no-codegraph` para omitirlo y aviso sin corte si el
+  binario no está disponible.
 - Plantilla base con el kit de metodología AGP: documentación raíz, mapa para agentes,
   política Git, tablero, memoria ACM, scripts de servidores y puerta de verificación.
 - Capas opcionales de Go (módulo, Makefile, `.golangci.yml`, workflows y puerta de
